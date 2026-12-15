@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClipForge</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { max-width: 960px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    h1 { margin-bottom: 0.2rem; }
+    .muted { opacity: 0.7; }
+    form, .card { border: 1px solid #8884; border-radius: 12px; padding: 1rem; margin-top: 1rem; }
+    button { padding: 0.6rem 1.2rem; border-radius: 8px; border: 0; background: #4f46e5; color: white; cursor: pointer; font-size: 1rem; }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    .clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    video { width: 100%; border-radius: 10px; background: #000; }
+    pre { white-space: pre-wrap; font-size: 0.85rem; }
+    .error { color: #dc2626; }
+  </style>
+</head>
+<body>
+  <h1>ClipForge</h1>
+  <p class="muted">Upload a long video. Get vertical clips with captions.</p>
+
+  <form id="upload">
+    <input type="file" id="file" accept="video/*" required>
+    <p><button id="go" type="submit">Make clips</button></p>
+  </form>
+
+  <div class="card" id="status" hidden>
+    <strong id="state"></strong>
+    <pre id="logs"></pre>
+    <p class="error" id="error"></p>
+  </div>
+
+  <div class="clips" id="clips"></div>
+
+  <script>
+    const form = document.getElementById("upload");
+    const go = document.getElementById("go");
+    const statusBox = document.getElementById("status");
+    const stateEl = document.getElementById("state");
+    const logsEl = document.getElementById("logs");
+    const errorEl = document.getElementById("error");
+    const clipsEl = document.getElementById("clips");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const file = document.getElementById("file").files[0];
+      if (!file) return;
+
+      go.disabled = true;
+      clipsEl.innerHTML = "";
+      errorEl.textContent = "";
+      statusBox.hidden = false;
+      stateEl.textContent = "Uploading...";
+
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/api/jobs", { method: "POST", body });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        errorEl.textContent = err.detail || "Upload failed";
+        go.disabled = false;
+        return;
+      }
+      const { id } = await res.json();
+      poll(id);
+    });
+
+    async function poll(id) {
+      const res = await fetch(`/api/jobs/${id}`);
+      const job = await res.json();
+      stateEl.textContent = `Status: ${job.status}`;
+      logsEl.textContent = job.logs.join("\n");
+
+      if (job.status === "queued" || job.status === "running") {
+        setTimeout(() => poll(id), 2000);
+        return;
+      }
+      go.disabled = false;
+      if (job.status === "failed") {
+        errorEl.textContent = job.error;
+        return;
+      }
+      clipsEl.innerHTML = job.clips.map((c) => `
+        <div class="card">
+          <video controls preload="metadata" src="${c.url}"></video>
+          <strong>${escapeHtml(c.title)}</strong>
+          <div class="muted">Score ${c.score} · ${(c.end - c.start).toFixed(0)}s</div>
+          <a href="${c.url}" download>Download</a>
+        </div>`).join("");
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    }
+  </script>
+</body>
+</html>
