@@ -1,0 +1,26 @@
+# Render Blueprint: deploys ClipForge from the Dockerfile.
+# In Render: New > Blueprint > pick this repo. Then fill in GEMINI_API_KEY.
+services:
+  - type: web
+    name: clipforge
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter          # free plans cannot attach a disk
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "8000"      # must match the port in the Dockerfile
+      - key: GEMINI_API_KEY
+        sync: false        # set in the Render dashboard, never in git
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: WHISPER_MODEL
+        value: small
+      - key: MAX_CLIPS
+        value: "3"
+      - key: DATA_DIR
+        value: /data
+    disk:
+      name: clipforge-data
+      mountPath: /data
+      sizeGB: 5
