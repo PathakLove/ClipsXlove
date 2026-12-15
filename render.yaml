@@ -1,11 +1,13 @@
-# Render Blueprint: deploys ClipForge from the Dockerfile.
+# Render Blueprint: deploys ClipForge from the Dockerfile (free plan).
 # In Render: New > Blueprint > pick this repo. Then fill in GEMINI_API_KEY.
+# Free plan: no persistent disk (uploads and clips reset on restart) and the
+# service sleeps after 15 minutes idle.
 services:
   - type: web
     name: clipforge
     runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: starter          # free plans cannot attach a disk
+    plan: free
     healthCheckPath: /
     envVars:
       - key: PORT
@@ -20,7 +22,3 @@ services:
         value: "3"
       - key: DATA_DIR
         value: /data
-    disk:
-      name: clipforge-data
-      mountPath: /data
-      sizeGB: 5
