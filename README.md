@@ -66,3 +66,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 [MIT](LICENSE)
+
+## Web app (Next.js)
+
+The `web/` folder is a Next.js frontend with Supabase sign-in and a project
+dashboard. It uses this FastAPI backend for processing. See
+[web/README.md](web/README.md) for setup.

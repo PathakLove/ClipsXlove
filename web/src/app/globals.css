@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-950: #050914;
+  --color-navy-900: #0a1020;
+  --color-navy-800: #111a31;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--color-navy-950);
+  background-image:
+    radial-gradient(1200px 600px at 15% -10%, rgb(124 58 237 / 0.18), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgb(37 99 235 / 0.14), transparent 55%);
+  background-attachment: fixed;
+  color: #e2e8f0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .gradient-text {
+    background: linear-gradient(90deg, #a78bfa, #60a5fa);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .glass {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.02));
+    border: 1px solid rgb(255 255 255 / 0.1);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 0 40px -12px rgb(124 58 237 / 0.25);
+  }
+
+  .glow-orb {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(80px);
+    pointer-events: none;
+  }
+
+  .field {
+    width: 100%;
+    border-radius: 0.75rem;
+    border: 1px solid rgb(255 255 255 / 0.12);
+    background: rgb(255 255 255 / 0.04);
+    padding: 0.75rem 1rem;
+    font-size: 1rem; /* 16px stops iOS/Android from zooming on focus */
+    color: #f8fafc;
+    outline: none;
+    transition: border-color 150ms, box-shadow 150ms;
+  }
+  .field:focus {
+    border-color: rgb(139 92 246 / 0.8);
+    box-shadow: 0 0 0 3px rgb(139 92 246 / 0.25);
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 0.75rem;
+    padding: 0.7rem 1.25rem;
+    font-weight: 600;
+    color: white;
+    background: linear-gradient(90deg, #7c3aed, #2563eb);
+    box-shadow: 0 8px 30px -8px rgb(124 58 237 / 0.6);
+    transition: transform 150ms, box-shadow 150ms;
+  }
+  .btn-primary:hover {
+    box-shadow: 0 10px 40px -6px rgb(96 165 250 / 0.6);
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 0.75rem;
+    padding: 0.7rem 1.25rem;
+    font-weight: 500;
+    color: #e2e8f0;
+    border: 1px solid rgb(255 255 255 / 0.15);
+    background: rgb(255 255 255 / 0.04);
+    transition: background 150ms;
+  }
+  .btn-secondary:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
