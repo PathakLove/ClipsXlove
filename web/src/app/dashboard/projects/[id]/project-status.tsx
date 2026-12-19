@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { StatusBadge } from "@/components/status-badge";
+import { YoutubeUpload } from "./youtube-upload";
 
-type Clip = { file: string; start: number; end: number; title?: string; score?: number; url: string };
+type Clip = { id: string; file: string; start: number; end: number; title?: string; score?: number; url: string };
 type Snapshot = {
   project?: { status: string; error: string | null };
   logs: string[];
@@ -15,7 +16,15 @@ type Snapshot = {
 const POLL_MS = 3000;
 
 // Polls the status endpoint while a job is queued or running, then stops.
-export function ProjectStatus({ projectId, initialStatus }: { projectId: string; initialStatus: string }) {
+export function ProjectStatus({
+  projectId,
+  initialStatus,
+  youtubeConnected,
+}: {
+  projectId: string;
+  initialStatus: string;
+  youtubeConnected: boolean;
+}) {
   const [status, setStatus] = useState(initialStatus);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
 
@@ -97,9 +106,12 @@ export function ProjectStatus({ projectId, initialStatus }: { projectId: string;
                   {formatTime(clip.start)} – {formatTime(clip.end)}
                   {typeof clip.score === "number" ? ` · score ${clip.score}` : ""}
                 </p>
-                <a href={clip.url} download={clip.file} className="btn-secondary mt-4 inline-flex">
-                  Download MP4
-                </a>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <a href={clip.url} download={clip.file} className="btn-secondary text-sm">
+                    Download MP4
+                  </a>
+                </div>
+                <YoutubeUpload clipId={clip.id} defaultTitle={clip.title ?? clip.file} connected={youtubeConnected} />
               </li>
             ))}
           </ul>

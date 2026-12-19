@@ -56,3 +56,21 @@ describe("validateImportUrl", () => {
     if (!result.ok) expect(result.error).toMatch(/not enabled/);
   });
 });
+
+import { validateYoutubeMeta } from "./validation";
+
+describe("validateYoutubeMeta", () => {
+  const base = { title: "My clip", description: "", privacy: "private", confirmed: true };
+
+  it("requires explicit confirmation", () => {
+    expect(validateYoutubeMeta({ ...base, confirmed: false }).ok).toBe(false);
+  });
+
+  it("validates title, description and privacy", () => {
+    expect(validateYoutubeMeta({ ...base, title: "  " }).ok).toBe(false);
+    expect(validateYoutubeMeta({ ...base, title: "x".repeat(101) }).ok).toBe(false);
+    expect(validateYoutubeMeta({ ...base, description: "x".repeat(5001) }).ok).toBe(false);
+    expect(validateYoutubeMeta({ ...base, privacy: "friends" }).ok).toBe(false);
+    expect(validateYoutubeMeta(base)).toEqual({ ok: true });
+  });
+});

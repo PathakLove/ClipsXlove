@@ -67,3 +67,32 @@ export function validateImportUrl(raw: string): Validation {
     error: "Direct URL import is not enabled yet. Upload the video file instead.",
   };
 }
+
+// YouTube limits: title 100 characters, description 5000 bytes.
+export const YT_TITLE_MAX = 100;
+export const YT_DESCRIPTION_MAX = 5000;
+export const YT_PRIVACY = ["private", "unlisted", "public"] as const;
+export type YoutubePrivacy = (typeof YT_PRIVACY)[number];
+
+export function validateYoutubeMeta(input: {
+  title: string;
+  description: string;
+  privacy: string;
+  confirmed: boolean;
+}): Validation {
+  if (!input.confirmed) {
+    return { ok: false, error: "Confirm that you want to upload this clip to YouTube." };
+  }
+  const title = input.title.trim();
+  if (title.length === 0) return { ok: false, error: "Give the video a title." };
+  if (title.length > YT_TITLE_MAX) {
+    return { ok: false, error: `Title must be ${YT_TITLE_MAX} characters or fewer.` };
+  }
+  if (new TextEncoder().encode(input.description).length > YT_DESCRIPTION_MAX) {
+    return { ok: false, error: `Description must be ${YT_DESCRIPTION_MAX} bytes or fewer.` };
+  }
+  if (!(YT_PRIVACY as readonly string[]).includes(input.privacy)) {
+    return { ok: false, error: "Choose private, unlisted or public." };
+  }
+  return { ok: true };
+}

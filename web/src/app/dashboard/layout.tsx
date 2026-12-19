@@ -4,6 +4,7 @@ import { signOut } from "@/app/login/actions";
 const NAV = [
   { href: "/dashboard", label: "Overview" },
   { href: "/dashboard/new", label: "New project" },
+  { href: "/dashboard/settings", label: "Settings" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {

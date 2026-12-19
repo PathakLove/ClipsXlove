@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { signIn, signUp } from "./actions";
+import { signIn, signInWithGoogle, signUp } from "./actions";
 
 const ERROR_TEXT: Record<string, string> = {
   config: "Authentication is not configured yet. Add your Supabase keys to .env.local.",
+  oauth: "Google sign-in is not available right now. Use email instead.",
 };
 
 export default async function LoginPage({
@@ -51,6 +52,14 @@ export default async function LoginPage({
             <p role="status" className="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
               {notice}
             </p>
+          )}
+
+          {process.env.NEXT_PUBLIC_GOOGLE_SIGNIN_ENABLED === "true" && (
+            <form action={signInWithGoogle} className="mb-6">
+              <button type="submit" className="btn-secondary w-full">
+                Continue with Google
+              </button>
+            </form>
           )}
 
           <form action={action} className="space-y-4">
