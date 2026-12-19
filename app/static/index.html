@@ -20,7 +20,7 @@
     .drop.over{border-color:#a78bfa;background:#8b5cf618}.upload-icon{width:54px;height:54px;border-radius:17px;display:grid;place-items:center;background:#8b5cf626;color:#c4b5fd;font-size:25px;margin-bottom:14px}
     .drop strong{font-size:17px}.hint{color:#9298ad;font-size:13px;margin:8px 0 16px}
     input[type=file]{display:none}.choose{border:1px solid #8b5cf6;color:#e5ddff;background:#8b5cf61c;padding:10px 17px;border-radius:10px;font-weight:700;cursor:pointer}
-    .selected{color:#c4b5fd;font-size:13px;margin-top:12px;overflow-wrap:anywhere}
+    .source-tabs{display:flex;gap:8px;margin-bottom:14px}.source-tab{flex:1;border:1px solid #ffffff20;background:#ffffff08;color:#b9bdd0;padding:11px;border-radius:10px;font-weight:700;cursor:pointer}.source-tab.active{border-color:#8b5cf6;background:#8b5cf626;color:#e6ddff}.url-box{margin-top:14px}.url-box input{display:block;width:100%;padding:14px;border-radius:10px;border:1px solid #ffffff25;background:#090b14;color:#fff;font:inherit}.url-box small{display:block;color:#9298ad;margin-top:8px}.selected{color:#c4b5fd;font-size:13px;margin-top:12px;overflow-wrap:anywhere}
     .actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px;flex-wrap:wrap}.fine{font-size:12px;color:#858ba1}
     button{border:0;border-radius:11px;padding:13px 22px;color:white;font-weight:750;font-size:14px;background:linear-gradient(100deg,#7c3aed,#4f46e5);box-shadow:0 8px 24px #6545d944;cursor:pointer}
     button:disabled{opacity:.5;cursor:wait}.status{max-width:760px;margin:18px auto 0;padding:18px;border:1px solid #ffffff18;border-radius:16px;background:#111422}.status[hidden]{display:none}
@@ -40,10 +40,10 @@
       <form id="upload">
         <div class="drop" id="drop">
           <div class="upload-icon">↑</div><strong>Drop your video here</strong><p class="hint">or choose a file from your device</p>
-          <label class="choose" for="file">Choose video</label><input type="file" id="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,video/x-msvideo" required>
+          <label class="choose" for="file">Choose video</label><input type="file" id="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,video/x-msvideo">
           <div class="selected" id="selected">MP4, MOV, MKV, WEBM or AVI</div>
         </div>
-        <div class="actions"><span class="fine">Your video is processed by this app's server.</span><button id="go" type="submit">✦ Generate clips</button></div>
+        <div class="url-box" id="urlBox" hidden><input type="url" id="youtubeUrl" placeholder="https://www.youtube.com/watch?v=..." inputmode="url"><small>Use videos you own or have permission to process. Availability depends on video access and platform rules.</small></div>\n        <div class="actions"><span class="fine">Your video is processed by this app's server.</span><button id="go" type="submit">✦ Generate clips</button></div>
       </form>
     </section>
     <section class="status" id="status" hidden><div class="state" id="state">Preparing…</div><pre class="logs" id="logs"></pre><p class="error" id="error"></p></section>
@@ -52,13 +52,13 @@
     <footer>ClipsXlove · Create more from every video</footer>
   </main>
   <script>
-    const form=document.getElementById("upload"),go=document.getElementById("go"),fileInput=document.getElementById("file"),drop=document.getElementById("drop"),selected=document.getElementById("selected"),statusBox=document.getElementById("status"),stateEl=document.getElementById("state"),logsEl=document.getElementById("logs"),errorEl=document.getElementById("error"),clipsEl=document.getElementById("clips");
-    fileInput.addEventListener("change",()=>{const f=fileInput.files[0];selected.textContent=f?f.name+" · "+(f.size/1024/1024).toFixed(1)+" MB":"MP4, MOV, MKV, WEBM or AVI"});
+    const form=document.getElementById("upload"),fileTab=document.getElementById("fileTab"),urlTab=document.getElementById("urlTab"),urlBox=document.getElementById("urlBox"),youtubeUrl=document.getElementById("youtubeUrl"),go=document.getElementById("go"),fileInput=document.getElementById("file"),drop=document.getElementById("drop"),selected=document.getElementById("selected"),statusBox=document.getElementById("status"),stateEl=document.getElementById("state"),logsEl=document.getElementById("logs"),errorEl=document.getElementById("error"),clipsEl=document.getElementById("clips");
+    let sourceMode="file";\n    function setMode(mode){sourceMode=mode;fileTab.classList.toggle("active",mode==="file");urlTab.classList.toggle("active",mode==="url");drop.hidden=mode==="url";urlBox.hidden=mode!=="url";fileInput.required=mode==="file";}\n    fileTab.addEventListener("click",()=>setMode("file"));urlTab.addEventListener("click",()=>setMode("url"));\n    fileInput.addEventListener("change",()=>{const f=fileInput.files[0];selected.textContent=f?f.name+" · "+(f.size/1024/1024).toFixed(1)+" MB":"MP4, MOV, MKV, WEBM or AVI"});
     ["dragenter","dragover"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add("over")}));
     ["dragleave","drop"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove("over")}));
     drop.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(f){fileInput.files=e.dataTransfer.files;fileInput.dispatchEvent(new Event("change"))}});
-    form.addEventListener("submit",async e=>{e.preventDefault();const file=fileInput.files[0];if(!file)return;go.disabled=true;clipsEl.innerHTML="";errorEl.textContent="";logsEl.textContent="";statusBox.hidden=false;stateEl.textContent="Uploading your video…";
-      try{const body=new FormData();body.append("file",file);const res=await fetch("/api/jobs",{method:"POST",body});if(!res.ok){const err=await res.json().catch(()=>({}));throw new Error(err.detail||"Upload failed")}const {id}=await res.json();poll(id)}catch(err){errorEl.textContent=err.message;go.disabled=false}
+    form.addEventListener("submit",async e=>{e.preventDefault();const file=fileInput.files[0];const link=youtubeUrl.value.trim();if(sourceMode==="file"&&!file){errorEl.textContent="Choose a video file first.";statusBox.hidden=false;return}if(sourceMode==="url"&&!link){errorEl.textContent="Paste a YouTube video link first.";statusBox.hidden=false;return}go.disabled=true;clipsEl.innerHTML="";errorEl.textContent="";logsEl.textContent="";statusBox.hidden=false;stateEl.textContent="Uploading your video…";
+      try{const body=new FormData();if(sourceMode==="file")body.append("file",file);else body.append("url",link);const res=await fetch("/api/jobs",{method:"POST",body});if(!res.ok){const err=await res.json().catch(()=>({}));throw new Error(err.detail||"Upload failed")}const {id}=await res.json();poll(id)}catch(err){errorEl.textContent=err.message;go.disabled=false}
     });
     async function poll(id){try{const res=await fetch("/api/jobs/"+encodeURIComponent(id));if(!res.ok)throw new Error("Could not read job status");const job=await res.json();stateEl.textContent="Status: "+job.status;logsEl.textContent=(job.logs||[]).join("\n");
       if(job.status==="queued"||job.status==="running"){setTimeout(()=>poll(id),2000);return}go.disabled=false;if(job.status==="failed"){errorEl.textContent=job.error||"Processing failed";return}
