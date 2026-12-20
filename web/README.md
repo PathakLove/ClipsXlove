@@ -39,7 +39,7 @@ Never commit `.env.local`. Put secrets in the hosting provider's dashboard.
 ## Supabase setup
 
 1. Create a free project at supabase.com.
-2. Run the files in `supabase/migrations/` in order (`0001`, `0002`, `0003`) in the SQL editor,
+2. Run the files in `supabase/migrations/` in order (`0001` to `0004`) in the SQL editor,
    or with the Supabase CLI.
 3. Under Authentication, decide whether email confirmation is required. The sign-up form handles both.
 4. For Google sign-in, enable the Google provider there and add your site's `/auth/callback` URL.
