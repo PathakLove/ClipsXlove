@@ -17,6 +17,7 @@ MAX_CLIPS = int(os.getenv("MAX_CLIPS", "3"))
 DEFAULT_MIN_SECONDS = 15
 DEFAULT_MAX_SECONDS = 60
 TRANSCRIPT_FILE = "transcript.json"
+MIN_OFFLINE_DENSITY = 1.5  # words per second; below this the window is treated as quiet
 
 _whisper = None
 
@@ -63,6 +64,52 @@ Transcript:
 """
 
 
+def pick_clips_offline(
+    segments: list[dict],
+    n: int = MAX_CLIPS,
+    min_s: int = DEFAULT_MIN_SECONDS,
+    max_s: int = DEFAULT_MAX_SECONDS,
+) -> list[dict]:
+    """Keyless fallback: rank windows by speech density (words per second).
+
+    Not as good as an LLM at finding a real hook, but free, offline and deterministic.
+    Used when GEMINI_API_KEY is not set.
+    """
+    target = (min_s + max_s) / 2
+    candidates = []
+    for seg in segments:
+        start = seg["start"]
+        window = [s for s in segments if s["end"] > start and s["start"] < start + target]
+        if not window:
+            continue
+        end = min(start + target, window[-1]["end"])
+        length = end - start
+        if length < min_s or length > max_s:
+            continue
+        words = sum(len(s["text"].split()) for s in window)
+        if words < 10:
+            continue
+        density = words / length  # roughly 2 to 3 words per second is lively speech
+        if density < MIN_OFFLINE_DENSITY:
+            continue
+        title = window[0]["text"].strip()[:60] or "Clip"
+        candidates.append({
+            "start": round(start, 2),
+            "end": round(end, 2),
+            "title": title,
+            "score": min(100, int(density / 3 * 100)),
+        })
+
+    candidates.sort(key=lambda c: -c["score"])
+    chosen: list[dict] = []
+    for c in candidates:
+        if all(c["end"] <= k["start"] or c["start"] >= k["end"] for k in chosen):
+            chosen.append(c)
+        if len(chosen) == n:
+            break
+    return chosen
+
+
 def pick_clips(
     segments: list[dict],
     n: int = MAX_CLIPS,
@@ -71,7 +118,7 @@ def pick_clips(
 ) -> list[dict]:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
-        raise RuntimeError("GEMINI_API_KEY is not set. Add it to your .env file.")
+        return pick_clips_offline(segments, n=n, min_s=min_s, max_s=max_s)
 
     transcript = "\n".join(
         f"[{s['start']:.1f}-{s['end']:.1f}] {s['text']}" for s in segments
@@ -122,6 +169,10 @@ def process(
     save_transcript(job_dir, segments, words)
     log(f"Transcribed {len(words)} words. Asking Gemini for the best moments...")
 
+    if os.getenv("GEMINI_API_KEY"):
+        log("Asking Gemini for the best moments...")
+    else:
+        log("No GEMINI_API_KEY set: picking clips with the free offline ranker.")
     clips = pick_clips(segments, n=max_clips, min_s=min_seconds, max_s=max_seconds)
     if not clips:
         raise RuntimeError("Gemini did not return any usable clips for this video.")
