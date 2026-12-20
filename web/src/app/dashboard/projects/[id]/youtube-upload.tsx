@@ -4,17 +4,17 @@ import Link from "next/link";
 import { useState } from "react";
 import { YT_DESCRIPTION_MAX, YT_TITLE_MAX } from "@/lib/validation";
 
-type Props = { clipId: string; defaultTitle: string; connected: boolean };
+type Props = { clipId: string; defaultTitle: string; connected: boolean; thumbnailFile?: string | null };
 
 // Uploads one clip to YouTube. Nothing is sent until the confirmation box is
 // ticked, and the server checks the same rule again.
-export function YoutubeUpload({ clipId, defaultTitle, connected }: Props) {
+export function YoutubeUpload({ clipId, defaultTitle, connected, thumbnailFile = null }: Props) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(defaultTitle);
   const [description, setDescription] = useState("");
   const [privacy, setPrivacy] = useState<"private" | "unlisted" | "public">("private");
   const [confirmed, setConfirmed] = useState(false);
-  const [state, setState] = useState<{ kind: "idle" | "busy" | "done" | "error"; message?: string; url?: string }>({ kind: "idle" });
+  const [state, setState] = useState<{ kind: "idle" | "busy" | "done" | "error"; message?: string; url?: string; warning?: string | null }>({ kind: "idle" });
 
   if (!connected) {
     return (
@@ -31,14 +31,14 @@ export function YoutubeUpload({ clipId, defaultTitle, connected }: Props) {
       const res = await fetch("/api/youtube/upload", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clipId, title, description, privacy, confirmed }),
+        body: JSON.stringify({ clipId, title, description, privacy, confirmed, thumbnailFile }),
       });
-      const data = (await res.json()) as { error?: string; url?: string };
+      const data = (await res.json()) as { error?: string; url?: string; warning?: string | null };
       if (!res.ok || !data.url) {
         setState({ kind: "error", message: data.error ?? `Upload failed (${res.status}).` });
         return;
       }
-      setState({ kind: "done", url: data.url });
+      setState({ kind: "done", url: data.url, warning: data.warning ?? null });
     } catch {
       setState({ kind: "error", message: "Network error. Check your connection and try again." });
     }
@@ -83,9 +83,12 @@ export function YoutubeUpload({ clipId, defaultTitle, connected }: Props) {
 
       {state.kind === "error" && <p role="alert" className="text-sm text-red-300">{state.message}</p>}
       {state.kind === "done" && (
-        <p role="status" className="text-sm text-emerald-300">
-          Uploaded. <a href={state.url} target="_blank" rel="noopener noreferrer" className="underline">Open on YouTube</a>
-        </p>
+        <div className="space-y-1">
+          <p role="status" className="text-sm text-emerald-300">
+            Uploaded. <a href={state.url} target="_blank" rel="noopener noreferrer" className="underline">Open on YouTube</a>
+          </p>
+          {state.warning && <p className="text-sm text-amber-200">{state.warning}</p>}
+        </div>
       )}
 
       <div className="flex gap-2">

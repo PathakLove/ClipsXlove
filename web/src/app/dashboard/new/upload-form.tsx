@@ -4,6 +4,41 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ALLOWED_VIDEO_EXTENSIONS, MAX_UPLOAD_BYTES, validateProjectName, validateVideoFile } from "@/lib/validation";
 
+export function ProcessingFields() {
+  return (
+    <fieldset className="space-y-4 rounded-xl border border-white/10 p-4">
+      <legend className="px-1 text-sm text-slate-300">Clip settings</legend>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-sm">
+          <span className="mb-1 block text-slate-400">Shortest clip (s)</span>
+          <input name="min_seconds" type="number" min={5} max={120} defaultValue={15} className="field" />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block text-slate-400">Longest clip (s)</span>
+          <input name="max_seconds" type="number" min={5} max={120} defaultValue={60} className="field" />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block text-slate-400">Number of clips</span>
+          <input name="max_clips" type="number" min={1} max={10} defaultValue={3} className="field" />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block text-slate-400">Caption style</span>
+          <select name="template" defaultValue="classic" className="field">
+            <option value="classic">Classic</option>
+            <option value="neon">Neon</option>
+            <option value="boxed">Boxed</option>
+            <option value="minimal">Minimal</option>
+          </select>
+        </label>
+      </div>
+      <label className="flex items-center gap-2 text-sm text-slate-300">
+        <input name="highlight" type="checkbox" defaultChecked className="h-5 w-5" />
+        Highlight the word being spoken
+      </label>
+    </fieldset>
+  );
+}
+
 export function UploadForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +101,8 @@ export function UploadForm() {
         <span className="mb-1.5 block text-sm text-slate-300">Project name</span>
         <input name="name" maxLength={80} placeholder="Episode 12 highlights" className="field" />
       </label>
+
+      <ProcessingFields />
 
       <label className="block">
         <span className="mb-1.5 block text-sm text-slate-300">Video file</span>

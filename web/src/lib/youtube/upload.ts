@@ -60,3 +60,25 @@ function throwForApiError(res: Response, body: string): void {
   }
   throw new YoutubeError("upload", `YouTube upload failed (${res.status}).`);
 }
+
+const THUMBNAIL_URL = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set";
+
+// Sets a custom thumbnail. YouTube requires the channel to be verified for this,
+// so callers should treat a failure as non-fatal and keep the uploaded video.
+export async function setThumbnail(accessToken: string, videoId: string, body: ReadableStream<Uint8Array>, sizeBytes: number): Promise<void> {
+  const res = await fetch(`${THUMBNAIL_URL}?videoId=${encodeURIComponent(videoId)}&uploadType=media`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "image/jpeg",
+      "Content-Length": String(sizeBytes),
+    },
+    body,
+    duplex: "half",
+  } as RequestInit & { duplex: "half" });
+  if (res.ok) return;
+  if (res.status === 403) {
+    throw new YoutubeError("upload", "YouTube did not accept the custom thumbnail. Custom thumbnails need a verified channel.");
+  }
+  throw new YoutubeError("upload", `Thumbnail upload failed (${res.status}).`);
+}

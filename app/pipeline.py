@@ -2,19 +2,21 @@
 
 import json
 import os
-import subprocess
+from dataclasses import asdict
 from pathlib import Path
 from typing import Callable
 
 import httpx
 
-from .captions import Word, build_ass
+from .captions import Word
+from .render import RenderOptions, render_clip
 
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 MAX_CLIPS = int(os.getenv("MAX_CLIPS", "3"))
-MIN_CLIP_SECONDS = 15
-MAX_CLIP_SECONDS = 60
+DEFAULT_MIN_SECONDS = 15
+DEFAULT_MAX_SECONDS = 60
+TRANSCRIPT_FILE = "transcript.json"
 
 _whisper = None
 
@@ -61,7 +63,12 @@ Transcript:
 """
 
 
-def pick_clips(segments: list[dict]) -> list[dict]:
+def pick_clips(
+    segments: list[dict],
+    n: int = MAX_CLIPS,
+    min_s: int = DEFAULT_MIN_SECONDS,
+    max_s: int = DEFAULT_MAX_SECONDS,
+) -> list[dict]:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not set. Add it to your .env file.")
@@ -69,9 +76,7 @@ def pick_clips(segments: list[dict]) -> list[dict]:
     transcript = "\n".join(
         f"[{s['start']:.1f}-{s['end']:.1f}] {s['text']}" for s in segments
     )
-    prompt = PROMPT.format(
-        n=MAX_CLIPS, min_s=MIN_CLIP_SECONDS, max_s=MAX_CLIP_SECONDS, transcript=transcript
-    )
+    prompt = PROMPT.format(n=n, min_s=min_s, max_s=max_s, transcript=transcript)
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
@@ -86,60 +91,47 @@ def pick_clips(segments: list[dict]) -> list[dict]:
     for c in clips:
         duration = float(c["end"]) - float(c["start"])
         # Small tolerance on both sides, since the model is not exact.
-        if float(c["start"]) >= 0 and MIN_CLIP_SECONDS - 5 <= duration <= MAX_CLIP_SECONDS + 5:
+        if float(c["start"]) >= 0 and min_s - 5 <= duration <= max_s + 5:
             valid.append(c)
     valid.sort(key=lambda c: -int(c.get("score", 0)))
-    return valid[:MAX_CLIPS]
+    return valid[:n]
 
 
-def render_clip(
-    source: Path, out_path: Path, start: float, end: float, words: list[Word], workdir: Path
-) -> None:
-    """Cut [start, end], crop to 9:16, and burn in captions with ffmpeg."""
-    # ffmpeg runs inside workdir, so every path must be absolute.
-    source = source.resolve()
-    out_path = out_path.resolve()
-    workdir = workdir.resolve()
-
-    duration = end - start
-    relative = [
-        Word(max(0.0, w.start - start), max(0.0, w.end - start), w.text)
-        for w in words
-        if w.end > start and w.start < end
-    ]
-    ass_file = workdir / "captions.ass"
-    ass_file.write_text(build_ass(relative, duration=duration), encoding="utf-8")
-
-    # scale to 1920 tall, then take the centre 1080 wide. Works for landscape and portrait input.
-    video_filter = f"scale=-2:1920,crop=1080:1920,ass={ass_file.name}"
-    cmd = [
-        "ffmpeg", "-y",
-        "-ss", f"{start:.3f}",
-        "-i", str(source),
-        "-t", f"{duration:.3f}",
-        "-vf", video_filter,
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "128k",
-        "-movflags", "+faststart",
-        str(out_path),
-    ]
-    subprocess.run(cmd, cwd=workdir, check=True, capture_output=True)
+def save_transcript(job_dir: Path, segments: list[dict], words: list[Word]) -> None:
+    """Keep word timestamps on disk so the editor can show and fix the text later."""
+    payload = {
+        "segments": segments,
+        "words": [{"index": i, **asdict(w)} for i, w in enumerate(words)],
+    }
+    (job_dir / TRANSCRIPT_FILE).write_text(json.dumps(payload), encoding="utf-8")
 
 
-def process(job_dir: Path, source: Path, log: Callable[[str], None]) -> list[dict]:
+def process(
+    job_dir: Path,
+    source: Path,
+    log: Callable[[str], None],
+    *,
+    min_seconds: int = DEFAULT_MIN_SECONDS,
+    max_seconds: int = DEFAULT_MAX_SECONDS,
+    max_clips: int = MAX_CLIPS,
+    template: str = "classic",
+    highlight: bool = True,
+) -> list[dict]:
     log("Transcribing audio (this takes a while on long videos)...")
     segments, words = transcribe(source)
+    save_transcript(job_dir, segments, words)
     log(f"Transcribed {len(words)} words. Asking Gemini for the best moments...")
 
-    clips = pick_clips(segments)
+    clips = pick_clips(segments, n=max_clips, min_s=min_seconds, max_s=max_seconds)
     if not clips:
         raise RuntimeError("Gemini did not return any usable clips for this video.")
 
+    options = RenderOptions(template=template, highlight=highlight)
     results = []
     for i, clip in enumerate(clips, start=1):
         out = job_dir / f"clip_{i}.mp4"
         log(f"Rendering clip {i}/{len(clips)}: {clip.get('title', 'untitled')}")
-        render_clip(source, out, float(clip["start"]), float(clip["end"]), words, job_dir)
+        render_clip(source, out, float(clip["start"]), float(clip["end"]), words, job_dir, options)
         results.append({
             "title": clip.get("title", f"Clip {i}"),
             "score": int(clip.get("score", 0)),

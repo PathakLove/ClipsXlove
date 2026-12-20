@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { StatusBadge } from "@/components/status-badge";
 import { YoutubeUpload } from "./youtube-upload";
@@ -110,6 +111,9 @@ export function ProjectStatus({
                   <a href={clip.url} download={clip.file} className="btn-secondary text-sm">
                     Download MP4
                   </a>
+                  <Link href={`/dashboard/projects/${projectId}/clips/${clip.id}`} className="btn-secondary text-sm">
+                    Edit clip
+                  </Link>
                 </div>
                 <YoutubeUpload clipId={clip.id} defaultTitle={clip.title ?? clip.file} connected={youtubeConnected} />
               </li>

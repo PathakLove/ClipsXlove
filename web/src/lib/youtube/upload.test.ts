@@ -5,7 +5,7 @@ import { sendClipBody, startResumableUpload } from "./upload";
 const meta = { title: "Clip", description: "", privacy: "private" as const };
 
 function mockFetch(...responses: Response[]) {
-  const fn = vi.fn(async (_url: string, _init?: RequestInit) => responses.shift() ?? new Response("unexpected", { status: 500 }));
+  const fn = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => responses.shift() ?? new Response("unexpected", { status: 500 }));
   vi.stubGlobal("fetch", fn);
   return fn;
 }

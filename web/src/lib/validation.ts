@@ -96,3 +96,49 @@ export function validateYoutubeMeta(input: {
   }
   return { ok: true };
 }
+
+export const PROCESSING_TEMPLATES = ["classic", "neon", "boxed", "minimal"] as const;
+export const MAX_CLIP_LENGTH_SECONDS = 120;
+
+export type ProcessingOptions = {
+  min_seconds: number;
+  max_seconds: number;
+  max_clips: number;
+  template: (typeof PROCESSING_TEMPLATES)[number];
+  highlight: boolean;
+};
+
+export const DEFAULT_PROCESSING: ProcessingOptions = {
+  min_seconds: 15,
+  max_seconds: 60,
+  max_clips: 3,
+  template: "classic",
+  highlight: true,
+};
+
+// Accepts values from a form (strings) or JSON (numbers/booleans) and checks ranges.
+export function parseProcessingOptions(input: Record<string, unknown>): { ok: true; value: ProcessingOptions } | { ok: false; error: string } {
+  const pick = (key: string, fallback: number) => {
+    const raw = input[key];
+    return raw === undefined || raw === null || raw === "" ? fallback : Number(raw);
+  };
+  const min = pick("min_seconds", DEFAULT_PROCESSING.min_seconds);
+  const max = pick("max_seconds", DEFAULT_PROCESSING.max_seconds);
+  const clips = pick("max_clips", DEFAULT_PROCESSING.max_clips);
+  const template = String(input.template ?? DEFAULT_PROCESSING.template);
+  const highlightRaw = input.highlight;
+  const highlight = highlightRaw === undefined || highlightRaw === "" ? true : highlightRaw === true || highlightRaw === "true" || highlightRaw === "on";
+
+  if (![min, max, clips].every(Number.isInteger)) return { ok: false, error: "Clip settings must be whole numbers." };
+  if (min < 5 || max > MAX_CLIP_LENGTH_SECONDS || min > max) {
+    return { ok: false, error: `Clip length must be between 5 and ${MAX_CLIP_LENGTH_SECONDS} seconds, with min not above max.` };
+  }
+  if (clips < 1 || clips > 10) return { ok: false, error: "Choose between 1 and 10 clips." };
+  if (!(PROCESSING_TEMPLATES as readonly string[]).includes(template)) {
+    return { ok: false, error: "Choose a valid caption style." };
+  }
+  return {
+    ok: true,
+    value: { min_seconds: min, max_seconds: max, max_clips: clips, template: template as ProcessingOptions["template"], highlight },
+  };
+}

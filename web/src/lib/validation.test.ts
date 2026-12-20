@@ -74,3 +74,24 @@ describe("validateYoutubeMeta", () => {
     expect(validateYoutubeMeta(base)).toEqual({ ok: true });
   });
 });
+
+import { DEFAULT_PROCESSING, parseProcessingOptions } from "./validation";
+
+describe("parseProcessingOptions", () => {
+  it("uses defaults when fields are missing", () => {
+    expect(parseProcessingOptions({})).toEqual({ ok: true, value: DEFAULT_PROCESSING });
+  });
+
+  it("parses form strings", () => {
+    const res = parseProcessingOptions({ min_seconds: "20", max_seconds: "45", max_clips: "5", template: "neon", highlight: "on" });
+    expect(res).toEqual({ ok: true, value: { min_seconds: 20, max_seconds: 45, max_clips: 5, template: "neon", highlight: true } });
+  });
+
+  it("rejects bad ranges, counts, templates and non-integers", () => {
+    expect(parseProcessingOptions({ min_seconds: "50", max_seconds: "20" }).ok).toBe(false);
+    expect(parseProcessingOptions({ max_seconds: "500" }).ok).toBe(false);
+    expect(parseProcessingOptions({ max_clips: "0" }).ok).toBe(false);
+    expect(parseProcessingOptions({ template: "comic" }).ok).toBe(false);
+    expect(parseProcessingOptions({ min_seconds: "15.5" }).ok).toBe(false);
+  });
+});

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getBackendUrl, isSupabaseConfigured } from "@/lib/env";
-import { validateProjectName, validateVideoFile } from "@/lib/validation";
+import { parseProcessingOptions, validateProjectName, validateVideoFile } from "@/lib/validation";
 
 
 // Accepts a video upload from a signed-in user, creates a project row, and
@@ -39,6 +39,14 @@ export async function POST(request: Request) {
   const nameCheck = validateProjectName(rawName || file.name);
   if (!nameCheck.ok) return NextResponse.json({ error: nameCheck.error }, { status: 400 });
 
+  const fields = Object.fromEntries(
+    ["min_seconds", "max_seconds", "max_clips", "template", "highlight"].map((k) => [k, form.get(k) ?? undefined]),
+  );
+  // An unchecked checkbox is absent from the form, so absence means "off" here.
+  fields.highlight = form.has("highlight") ? "true" : "false";
+  const options = parseProcessingOptions(fields);
+  if (!options.ok) return NextResponse.json({ error: options.error }, { status: 400 });
+
   const { data: project, error: insertError } = await supabase
     .from("projects")
     .insert({
@@ -47,6 +55,7 @@ export async function POST(request: Request) {
       source_filename: file.name,
       source_bytes: file.size,
       status: "queued",
+      options: options.value,
     })
     .select("id")
     .single();
@@ -58,6 +67,7 @@ export async function POST(request: Request) {
   try {
     const upstream = new FormData();
     upstream.append("file", file, file.name);
+    for (const [key, value] of Object.entries(options.value)) upstream.append(key, String(value));
     const res = await fetch(`${getBackendUrl()}/api/jobs`, { method: "POST", body: upstream });
     if (!res.ok) {
       const detail = await res.text();
